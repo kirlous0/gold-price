@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>💰 سعر الذهب الحي - Kirlous Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background: linear-gradient(135deg, #1a1a2e, #16213e); color: white; }
+    .gold { color: #ffd700; text-shadow: 0 0 20px #ffd700; }
+  </style>
+</head>
+<body class="min-h-screen p-6">
+  <div class="max-w-5xl mx-auto">
+    <h1 class="text-5xl font-bold text-center gold mb-2">💰 سعر الذهب الحي</h1>
+    <p class="text-center text-gray-400 mb-8">بيانات يومية • محدثة تلقائياً • مصمم خصيصاً لك يا Kirlous</p>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="md:col-span-3 bg-zinc-900 rounded-3xl p-8 text-center">
+        <div id="price" class="text-7xl font-bold gold">---</div>
+        <div id="currency-name" class="text-2xl mt-2">EGP للأوقية</div>
+        <div id="last-update" class="text-sm text-gray-500 mt-4"></div>
+      </div>
+
+      <div class="md:col-span-2 bg-zinc-900 rounded-3xl p-8">
+        <h2 class="text-2xl mb-6">📊 أسعار العيارات (للجرام)</h2>
+        <div id="karats" class="grid grid-cols-2 gap-4 text-lg"></div>
+      </div>
+
+      <div class="bg-zinc-900 rounded-3xl p-8">
+        <h2 class="text-2xl mb-4">🧮 الحاسبة</h2>
+        <input id="calc-input" type="number" placeholder="ادخل المبلغ" class="w-full bg-zinc-800 p-4 rounded-2xl text-xl mb-4">
+        <select id="calc-type" class="w-full bg-zinc-800 p-4 rounded-2xl mb-4">
+          <option value="amount">حسب المبلغ</option>
+          <option value="grams">حسب الجرامات (عيار 21)</option>
+        </select>
+        <div id="calc-result" class="text-2xl font-bold text-green-400"></div>
+      </div>
+    </div>
+
+    <div class="mt-8 bg-zinc-900 rounded-3xl p-8">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-3xl">📈 مخطط سعر الذهب</h2>
+        <select id="currency-select" onchange="updateAll()" class="bg-zinc-800 px-6 py-3 rounded-2xl text-xl">
+          <option value="EGP">🇪🇬 جنيه مصري</option>
+          <option value="USD">🇺🇸 دولار أمريكي</option>
+          <option value="EUR">🇪🇺 يورو</option>
+          <option value="SAR">🇸🇦 ريال سعودي</option>
+          <option value="AED">🇦🇪 درهم إماراتي</option>
+        </select>
+      </div>
+      <canvas id="chart" class="w-full h-96"></canvas>
+    </div>
+
+    <div class="mt-8 bg-zinc-900 rounded-3xl p-8 text-center">
+      <h2 class="text-2xl mb-4">🛎️ سعر مستهدف (عيار 21)</h2>
+      <input id="target-price" type="number" value="4500" class="bg-zinc-800 p-4 rounded-2xl text-2xl text-center w-64">
+      <div id="target-alert" class="mt-6 text-2xl font-bold hidden"></div>
+    </div>
+
+    <div class="text-center mt-12 text-gray-500">
+      Made with ❤️ by Grok for Kirlous • البيانات من FreeGoldAPI
+    </div>
+  </div>
+
+  <script>
+    let goldData = [];
+    let rates = {};
+    let currentCurrency = "EGP";
+    let chartInstance = null;
+    const OUNCE_TO_GRAM = 31.1034768;
+
+    async function fetchData() {
+      try {
+        const res = await fetch('https://freegoldapi.com/data/latest.json');
+        goldData = await res.json();
+        
+        const rateRes = await fetch('https://api.frankfurter.app/latest?from=USD&to=EGP,EUR,SAR,AED');
+        const rateData = await rateRes.json();
+        rates = { USD: 1, ...rateData.rates };
+        
+        updateAll();
+      } catch(e) {
+        document.getElementById('price').innerHTML = 'خطأ في التحميل<br><span class="text-sm">تأكد من الإنترنت</span>';
+      }
+    }
+
+    function getLatestGoldUSD() {
+      return goldData.length ? goldData[goldData.length - 1].price : 0;
+    }
+
+    function updateAll() {
+      currentCurrency = document.getElementById('currency-select').value;
+      const goldUSD = getLatestGoldUSD();
+      const goldPrice = goldUSD * (rates[currentCurrency] || 1);
+      
+      document.getElementById('price').textContent = goldPrice.toLocaleString('ar-EG', {maximumFractionDigits: 2});
+      document.getElementById('currency-name').innerHTML = `${currentCurrency} للأوقية`;
+      
+      const lastDate = goldData.length ? goldData[goldData.length - 1].date : '---';
+      document.getElementById('last-update').textContent = `آخر تحديث: ${lastDate}`;
+
+      const gram24 = goldPrice / OUNCE_TO_GRAM;
+      const karatsHTML = `
+        <div class="bg-zinc-800 p-4 rounded-2xl">عيار 24: <span class="gold">${gram24.toFixed(2)}</span></div>
+        <div class="bg-zinc-800 p-4 rounded-2xl">عيار 21: <span class="gold">${(gram24 * 21/24).toFixed(2)}</span></div>
+        <div class="bg-zinc-800 p-4 rounded-2xl">عيار 18: <span class="gold">${(gram24 * 18/24).toFixed(2)}</span></div>
+        <div class="bg-zinc-800 p-4 rounded-2xl">عيار 14: <span class="gold">${(gram24 * 14/24).toFixed(2)}</span></div>
+      `;
+      document.getElementById('karats').innerHTML = karatsHTML;
+
+      updateCalculator(goldPrice);
+      renderChart(goldUSD);
+      checkTarget(gram24 * 21/24);
+    }
+
+    function updateCalculator(goldPrice) {
+      const input = parseFloat(document.getElementById('calc-input').value) || 0;
+      const type = document.getElementById('calc-type').value;
+      const gram21 = goldPrice / OUNCE_TO_GRAM * 21/24;
+      
+      let result = '';
+      if (type === 'amount') {
+        const grams = input / gram21;
+        result = `تقدر تشتري <span class="gold">${grams.toFixed(3)} جرام عيار 21</span>`;
+      } else {
+        const value = input * gram21;
+        result = `القيمة = <span class="gold">${value.toLocaleString()} ${currentCurrency}</span>`;
+      }
+      document.getElementById('calc-result').innerHTML = result;
+    }
+
+    function renderChart(goldUSD) {
+      const ctx = document.getElementById('chart');
+      if (chartInstance) chartInstance.destroy();
+      
+      const recent = goldData.slice(-365);
+      const labels = recent.map(d => d.date);
+      const prices = recent.map(d => d.price * (rates[currentCurrency] || 1));
+      
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'سعر الذهب', data: prices, borderColor: '#ffd700', tension: 0.4 }] },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function checkTarget(gram21Price) {
+      const target = parseFloat(document.getElementById('target-price').value);
+      const alertBox = document.getElementById('target-alert');
+      if (gram21Price >= target) {
+        alertBox.classList.remove('hidden');
+        alertBox.innerHTML = `🚨 وصل السعر الهدف! (${gram21Price.toFixed(0)} ${currentCurrency})`;
+        alertBox.style.color = '#ff0000';
+      } else {
+        alertBox.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('calc-input').addEventListener('input', updateAll);
+    document.getElementById('calc-type').addEventListener('change', updateAll);
+    document.getElementById('target-price').addEventListener('input', updateAll);
+
+    setInterval(fetchData, 300000);
+    fetchData();
+  </script>
+</body>
+</html>
